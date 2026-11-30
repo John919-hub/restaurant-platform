@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("CUSTOMER")
+  orders    Order[]
+}
+
+model Restaurant {
+  id        Int        @id @default(autoincrement())
+  name      String
+  branches  Branch[]
+  menuItems MenuItem[]
+}
+
+model Branch {
+  id           Int        @id @default(autoincrement())
+  name         String
+  location     String
+  restaurantId Int
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  orders       Order[]
+}
+
+model MenuItem {
+  id           Int         @id @default(autoincrement())
+  name         String
+  recipeItems  RecipeItem[]
+  description  String?
+  price        Int
+  category     String      @default("Mains")
+  available    Boolean     @default(true)
+  restaurantId Int
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
+  orderItems   OrderItem[]
+}
+
+
+model Order {
+  id              Int                 @id @default(autoincrement())
+  customerName    String
+  customerEmail   String?
+  tableId         Int?
+  table           DiningTable? @relation(fields: [tableId], references: [id])        
+  promisedAt      DateTime?
+  phone           String
+  total           Int
+  type            String              @default("PICKUP")
+  deliveryFee     Int                 @default(0)
+  deliveryAddress String?
+  status          String              @default("PENDING")
+  paymentStatus   String              @default("UNPAID")
+  userId          Int?
+  branchId        Int?
+  user            User?               @relation(fields: [userId], references: [id])
+  branch          Branch?             @relation(fields: [branchId], references: [id])
+  orderItems      OrderItem[]
+  payments        Payment[]
+  delivery        DeliveryAssignment?
+  createdAt       DateTime            @default(now())
+}
+
+model OrderItem {
+  id         Int      @id @default(autoincrement())
+  orderId    Int
+  menuItemId Int
+  name       String
+  unitPrice  Int
+  quantity   Int
+  order      Order    @relation(fields: [orderId], references: [id])
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+}
+
+model Payment {
+  id                Int      @id @default(autoincrement())
+  orderId           Int
+  amount            Int
+  resultDesc        String?
+  method            String
+  status            String   @default("PENDING")
+  phone             String?
+  checkoutRequestId String?  @unique
+  mpesaReceipt      String?
+  createdAt         DateTime @default(now())
+  order             Order    @relation(fields: [orderId], references: [id])
+}
+
+model DeliveryAssignment {
+  id      Int    @id @default(autoincrement())
+  orderId Int    @unique
+  driver  String
+  status  String
+  order   Order  @relation(fields: [orderId], references: [id])
+}
+
+model DiningTable {
+  id           Int           @id @default(autoincrement())
+  label        String        @unique
+  qrToken      String?       @unique
+  orders       Order[]
+  seats        Int
+  reservations Reservation[]
+}
+
+model Reservation {
+  id        Int         @id @default(autoincrement())
+  tableId   Int
+  table     DiningTable @relation(fields: [tableId], references: [id])
+  name      String
+  phone     String
+  email     String?
+  partySize Int
+  startsAt  DateTime
+  endsAt    DateTime
+  status    String      @default("PENDING")
+  createdAt DateTime    @default(now())
+
+  @@index([tableId, startsAt])
+}
+
+model Ingredient {
+  id             Int             @id @default(autoincrement())
+  name           String          @unique
+  unit           String
+  quantity       Int             @default(0)
+  reorderLevel   Int             @default(0)
+  lowAlertSentAt DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  recipeItems    RecipeItem[]
+  movements      StockMovement[]
+}
+
+model RecipeItem {
+  id           Int        @id @default(autoincrement())
+  menuItemId   Int
+  ingredientId Int
+  quantity     Int
+  menuItem     MenuItem   @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+
+  @@unique([menuItemId, ingredientId])
+}
+
+model StockMovement {
+  id           Int        @id @default(autoincrement())
+  ingredientId Int
+  change       Int
+  reason       String
+  note         String?
+  orderId      Int?
+  createdBy    String?
+  createdAt    DateTime   @default(now())
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@index([ingredientId, createdAt])
+  @@index([orderId])
+}
+
+
+model Customer {
+  id          Int       @id @default(autoincrement())
+  name        String
+  email       String?   @unique
+  phone       String?   @unique
+  createdAt   DateTime  @default(now())
+  lastLoginAt DateTime?
+}
+
+model OtpCode {
+  id          Int       @id @default(autoincrement())
+  identifier  String
+  channel     String
+  purpose     String
+  pendingName String?
+  codeHash    String
+  expiresAt   DateTime
+  attempts    Int       @default(0)
+  consumedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([identifier, createdAt])
+}
